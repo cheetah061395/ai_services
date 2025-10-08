@@ -36,7 +36,7 @@ export default function RootLayout({
             </nav>
             
             <div className="flex items-center justify-end flex-1">
-              <Login />
+              <Login />  
             </div>
           </div>
         </header>

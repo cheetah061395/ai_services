@@ -2,6 +2,14 @@
 
 import { useState } from 'react';
 
+import { createClient } from '@supabase/supabase-js'
+
+// Create a single supabase client for interacting with your database
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+);
+
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     name: '',
@@ -12,9 +20,47 @@ export default function ContactPage() {
     consent: false
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form submitted:', formData);
+    setIsSubmitting(true);
+    setSubmitMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('contact_table')
+        .insert([{
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          company: formData.company,
+          message: formData.message,
+          consent: formData.consent
+        }]);
+
+      if (error) {
+        console.error('Error inserting data:', error);
+        setSubmitMessage(`Failed to submit: ${error.message}`);
+      } else {
+        console.log('Data inserted successfully:', data);
+        setSubmitMessage('Thank you! Your message has been sent.');
+        setFormData({
+          name: '',
+          email: '',
+          phone: '',
+          company: '',
+          message: '',
+          consent: false
+        });
+      }
+    } catch (error) {
+      console.error('Unexpected error:', error);
+      setSubmitMessage('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -33,6 +79,7 @@ export default function ContactPage() {
       }));
     }
   };
+
 
 
   return (
@@ -146,12 +193,21 @@ export default function ContactPage() {
             </div>
           </div>
 
+          {submitMessage && (
+            <div className={`text-center p-3 rounded-md ${submitMessage.includes('Thank you') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+              {submitMessage}
+            </div>
+          )}
+
           <div className="flex justify-center pt-6">
             <button
               type="submit"
-              className="px-8 py-3 bg-[#0070f3] text-white rounded-lg font-medium hover:bg-[#0051cc] transition-colors"
+              disabled={isSubmitting}
+              className={`px-8 py-3 bg-[#0070f3] text-white rounded-lg font-medium transition-colors ${
+                isSubmitting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#0051cc]'
+              }`}
             >
-              Submit
+              {isSubmitting ? 'Submitting...' : 'Submit'}
             </button>
           </div>
         </form>

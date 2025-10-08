@@ -1,20 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import ImageUpload from '../../components/ImageUpload';
+import { createClient } from '@supabase/supabase-js';
+
+// Create a single supabase client for interacting with your database
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+);
 
 export default function Homepage() {
-  const [heroImage, setHeroImage] = useState<string>('');
-  const [featureImages, setFeatureImages] = useState<string[]>([]);
-  const [showUpload, setShowUpload] = useState(false);
-  const [uploadTarget, setUploadTarget] = useState<'hero' | 'feature' | null>(null);
   const [featureBlockImages, setFeatureBlockImages] = useState<string[]>([]);
+  const [newsletterEmail, setNewsletterEmail] = useState<string>('');
+  const [newsletterStatus, setNewsletterStatus] = useState<string>('');
 
-  // Fetch existing images from blob storage on component mount
+  // Fetch existing images from blob storage on component mount 
   useEffect(() => {
     const fetchImages = async () => {
       try {
-        const response = await fetch('/api/list-images');
+        const response = await fetch('/api/list-images'); 
         if (response.ok) {
           const data = await response.json();
           // Use the first 3 images for the feature blocks
@@ -29,37 +33,36 @@ export default function Homepage() {
     fetchImages();
   }, []);
 
-  const handleImageUpload = (url: string) => {
-    if (uploadTarget === 'hero') {
-      setHeroImage(url);
-    } else if (uploadTarget === 'feature') {
-      setFeatureImages([...featureImages, url]);
-    }
-    setShowUpload(false);
-    setUploadTarget(null);
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+
+    //1. check there is an input 
+    if (!newsletterEmail) return;
+
+    //2. given input, put into DB
+    await supabase
+      .from('contact_table')
+      .insert([{
+        email: newsletterEmail,
+        message: 'Form Submission: Stay In Touch'
+      }]);
+
+    //3. reset the field to empty
+    //4. show success message to user
+    //5. make success message disapper 
+    setNewsletterEmail('');
+    setNewsletterStatus('Thank you!');
+    setTimeout(() => setNewsletterStatus(''), 3000);
   };
 
-  const openUploadModal = (target: 'hero' | 'feature') => {
-    setUploadTarget(target);
-    setShowUpload(true);
-  };
-
+  //++UI START++
   return (
     <>
       <main className="min-h-[calc(100vh-80px)]">
         <div className="p-8">
-          <div className="text-center py-16 px-4 max-w-[800px] mx-auto relative">
-            {heroImage && (
-              <div className="absolute inset-0 z-0 overflow-hidden rounded-lg">
-                <img
-                  src={heroImage}
-                  alt="Hero background"
-                  className="w-full h-full object-cover opacity-10"
-                />
-              </div>
-            )}
-
-            <div className="relative z-10">
+          <div className="text-center py-16 px-4 max-w-[800px] mx-auto">
+            <div>
               <h1 className="text-[3rem] font-bold mb-4 text-[#1a1a1a] md:text-[3rem] sm:text-[2rem]">
                 Make AI Work For You
               </h1>
@@ -67,9 +70,9 @@ export default function Homepage() {
                 Delivering AI solutions that deliver real business results
               </p>
               <div className="flex gap-4 justify-center flex-wrap">
-                <button className="px-8 py-3 bg-[#0070f3] text-white rounded-lg font-medium hover:bg-[#0051cc] transition-all duration-300">
+                <a href="/contact" className="inline-block px-8 py-3 bg-[#0070f3] text-white rounded-lg font-medium hover:bg-[#0051cc] transition-all duration-300">
                   Contact Us
-                </button>
+                </a>
               </div>
             </div>
           </div>
@@ -80,27 +83,6 @@ export default function Homepage() {
                 Leverage AI With Confidence
               </h2>
             </div>
-
-            {/* Display uploaded feature images */}
-            {featureImages.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-12">
-                {featureImages.map((image, index) => (
-                  <div key={index} className="relative aspect-square overflow-hidden rounded-lg border border-gray-200">
-                    <img
-                      src={image}
-                      alt={`Feature ${index + 1}`}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                    />
-                    <button
-                      onClick={() => setFeatureImages(featureImages.filter((_, i) => i !== index))}
-                      className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600 transition-colors"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               <div className="bg-[#f9f9f9] rounded-lg overflow-hidden">
@@ -230,14 +212,17 @@ export default function Homepage() {
       <footer className="bg-[#1a365d] text-white py-16">
         <div className="max-w-7xl mx-auto px-8">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-12">
-            {/* Let's Stay In Touch */}
+            {/* Stay In Touch */}
             <div className="lg:col-span-1">
               <h3 className="text-2xl font-bold mb-6">Stay In Touch</h3>
-              <form className="flex flex-col gap-3">
+              <form onSubmit={handleNewsletterSubmit} className="flex flex-col gap-3">
                 <input
                   type="email"
                   placeholder="Your Email Address"
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
                   className="w-full px-4 py-2 bg-[#2c5282] border border-[#2d3748] rounded text-white placeholder-gray-400 focus:outline-none focus:border-[#0070f3]"
+                  required
                 />
                 <button
                   type="submit"
@@ -245,6 +230,9 @@ export default function Homepage() {
                 >
                   Submit
                 </button>
+                {newsletterStatus && (
+                  <p className="text-sm text-green-300">{newsletterStatus}</p>
+                )}
               </form>
             </div>
 
@@ -291,26 +279,6 @@ export default function Homepage() {
         </div>
       </footer>
 
-      {/* Upload Modal */}
-      {showUpload && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 max-w-lg w-full relative">
-            <button
-              onClick={() => {
-                setShowUpload(false);
-                setUploadTarget(null);
-              }}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl font-light w-8 h-8 flex items-center justify-center"
-            >
-              ×
-            </button>
-            <h2 className="text-xl font-bold mb-4 text-gray-900">
-              Upload {uploadTarget === 'hero' ? 'Hero' : 'Feature'} Image
-            </h2>
-            <ImageUpload onUploadSuccess={handleImageUpload} />
-          </div>
-        </div>
-      )}
     </>
   );
 }
