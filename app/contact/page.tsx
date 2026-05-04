@@ -4,11 +4,16 @@ import { useState } from 'react';
 
 import { createClient } from '@supabase/supabase-js'
 
-// Create a single supabase client for interacting with your database
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-);
+function getSupabaseClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error('Supabase environment variables are not configured.');
+  }
+
+  return createClient(supabaseUrl, supabaseAnonKey);
+}
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -29,6 +34,7 @@ export default function ContactPage() {
     setSubmitMessage('');
 
     try {
+      const supabase = getSupabaseClient();
       const { data, error } = await supabase
         .from('contact_table')
         .insert([{

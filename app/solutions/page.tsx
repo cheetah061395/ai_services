@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 
+type IndustryKey = 'healthcare' | 'legal' | 'accounting' | 'insurance';
+
 export default function SolutionsPage() {
-  const [activeIndustry, setActiveIndustry] = useState('healthcare');
+  const [activeIndustry, setActiveIndustry] = useState<IndustryKey>('healthcare');
 
   const industries = {
     healthcare: {
