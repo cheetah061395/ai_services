@@ -15,50 +15,56 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
   const [user, setUser] = useState<any>(null);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
-  // Check if user is logged in
+
+
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setUser(session); //set user state with session data 
+      const { data: { session } } = await supabase.auth.getSession();  //returns null if no active session (not signed in)
+      setUser(session?.user ?? null); //set user state with session data 
     };
-    checkUser();
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    checkUser(); //check existing session. runs on every page load
+
+    // Listen for auth changes //runs each time auth state change. ?? HOW KNOW?
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null); //checks for ssession changes e.g. if logged out 
     });
+
+    // syntax: session?.user ?? null
+    // Different from || (OR operator):
+    // || returns right side for ANY falsy value (0, "", false, null, undefined)
+    // ?? only returns right side for null or undefined
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  //  // WRONG - executes immediately:
+  // return subscription.unsubscribe(); // This runs NOW, not at cleanup time
+
+  // CORRECT - returns a function to run later:
+  // return () => subscription.unsubscribe(); // This runs LATER when cleanup needed
+
+  const handleSignInOrUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
 
     try {
-      if (isSignUp) {
+      if (isSignUp) { //IF SIGN UP IS TRUE
         // Sign up new user
         const { data, error } = await supabase.auth.signUp({
           email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/my-ai-solutions`
-          }
+          password
         });
 
-        if (error) throw error;
+        if (error) throw error; //if has error, shows supabase operation error from error line 61. throw it to th catch block. bc supbase shows error as data not an actually error. catch block will only show "thrown" errors
 
         // Redirect to My AI Solutions page after successful signup
         router.push('/my-ai-solutions');
       } else {
-        // Sign in existing user
+        // IF SIGN UP IS FALSE -> THEN SIGN IN LOGIC  
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password
@@ -73,26 +79,25 @@ export default function Login() {
       setIsOpen(false);
       setEmail('');
       setPassword('');
-    } catch (error: any) {
-      setError(error.message || 'An error occurred');
+    } catch (error: any) { //. error is NOT the same variable as the erorr in TRY BLOCK. catches ALL errors inlcuding supabase & networking, router.push, any JS errors, etc. 
+      console.error(error) //console.error - shows text in red. console.log - shows up as normal color
     } finally {
-      setLoading(false);
     }
   };
 
   const handleLogout = async () => {
-    setLoading(true);
     try {
       await supabase.auth.signOut();
       router.push('/');
       setIsOpen(false);
     } catch (error: any) {
-      setError(error.message || 'An error occurred during logout');
-    } finally {
-      setLoading(false);
+      console.error(error)
     }
+
+    //format: 1/ try 2/ catch errors 3/ finally - alays do this
   };
 
+  //==================UI RENDER STARTS===============================================================
   return (
     <>
       <button
@@ -104,23 +109,21 @@ export default function Login() {
 
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 bg-pink-300 bg-opacity-50 flex items-center justify-center z-50"
         >
-          <div
-            className="bg-white p-8 rounded-lg w-full max-w-md relative"
-            onClick={(e) => e.stopPropagation()}
-          >
+          {/* //creates pop up box */}
+          <div className="bg-green-300 p-8 rounded-lg w-full max-w-md relative">
             <button
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl font-light w-8 h-8 flex items-center justify-center"
-              onClick={() => setIsOpen(false)}
+              onClick={() => setIsOpen(false)} //set to false to close popup
             >
               ×
             </button>
 
             {user ? (
               // Show user account info and logout option
-              <> //grouping only. takes place of div. use div when you need styling
+              // <> grouping only. takes place of div. use div when you need styling
+              <>
                 <h2 className="text-2xl font-bold mb-6 text-gray-900">My Account</h2>
 
                 <div className="mb-6">
@@ -141,10 +144,9 @@ export default function Login() {
 
                   <button
                     onClick={handleLogout}
-                    disabled={loading}
                     className="w-full py-3 bg-gray-200 text-gray-700 rounded-md font-medium hover:bg-gray-300 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {loading ? 'Logging out...' : 'Log Out'}
+                    Log Out
                   </button>
                 </div>
               </>
@@ -156,7 +158,7 @@ export default function Login() {
                 </h2>
 
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSignInOrUp}>
                   <div className="mb-4">
                     <label
                       htmlFor="email"
@@ -205,9 +207,8 @@ export default function Login() {
                   <button
                     type="submit"
                     className="w-full py-3 bg-[#0070f3] text-white rounded-md font-medium hover:bg-[#0051cc] transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={loading}
                   >
-                    {loading ? 'Processing...' : (isSignUp ? 'Sign Up' : 'Sign In')}
+                    {(isSignUp ? 'Sign Up' : 'Sign In')}
                   </button>
 
                   <p className="text-center mt-4 text-sm text-gray-600">
@@ -216,7 +217,7 @@ export default function Login() {
                       type="button"
                       onClick={() => {
                         setIsSignUp(!isSignUp);   //set to true. ! flips the value. F -> T here
-                        setError('');
+
                       }}
                       className="text-[#0070f3] hover:underline"
                     >
@@ -232,3 +233,6 @@ export default function Login() {
     </>
   );
 }
+
+
+
